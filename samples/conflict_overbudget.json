@@ -1,0 +1,17 @@
+{
+  "title": "Real-Time Multilingual Lecture Transcription and Summarisation Platform",
+  "student_name": "Rohit Nair", "student_email": "rohit@student.test",
+  "mentor_name": "Dr. Mehta", "mentor_email": "mentor@college.test",
+  "abstract": "Classrooms in our college mix English, Kannada and Hindi. We build a platform that transcribes lectures in real time and produces a bilingual summary, targeting word error rate under 15% on classroom audio versus the existing manual note-taking process.",
+  "objectives": "1. Fine-tune Whisper for code-mixed speech. 2. Build a streaming pipeline with a summariser. 3. Pilot in two classes and measure WER and student satisfaction.",
+  "methodology": "Audio from consenting volunteers is anonymised. Baseline: off-the-shelf Whisper-small. Metrics: WER, ROUGE-L for summaries, latency. Fine-tuning with LoRA on a rented GPU server; evaluation on a held-out 5-hour set. Milestones: week 6 data, week 12 model, week 18 pilot, week 20 report. Public Git repository with training scripts.",
+  "tech_stack": "Python, PyTorch, Whisper, LoRA, FastAPI, WebSockets, Docker",
+  "duration_weeks": 20, "team_size": 4, "gpu_hours": 200, "human_subjects": true,
+  "budget_total": 85000,
+  "budget_items": [
+    {"item": "Workstation with RTX 4090", "category": "hardware", "cost": 45000},
+    {"item": "Cloud GPU rental", "category": "cloud", "cost": 25000},
+    {"item": "Annotation help", "category": "materials", "cost": 10000},
+    {"item": "Contingency", "category": "contingency", "cost": 5000}
+  ]
+}

@@ -1,0 +1,23 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+# Generated embeddings
+data/*.npy
+# Credentials
+n8n/smtp_credential.json
+# Sensitive and generated files
+n8n/smtp_credential.json
+n8n-files/results_log.jsonl
+data/*.db-shm
+data/*.db-wal
+data/*.npy

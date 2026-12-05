@@ -1,0 +1,237 @@
+{
+  "name": "PG 2 - Delivery: send approved result and verify receipt",
+  "nodes": [
+    {
+      "id": "approved-webhook",
+      "name": "Approved Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pg-approved",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "pg-approved-hook"
+    },
+    {
+      "id": "build-email",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst h = $input.first().json;\nif (h.headers['x-pg-secret'] !== $env.PG_API_KEY) throw new Error('Bad shared secret - refusing to send mail');\nconst b = h.body;\nreturn [{ json: { submission_id: b.submission_id, token: b.submission_id, to: b.to, cc: b.cc, subject: b.subject, text: b.text, verdict: b.verdict } }];\n"
+      }
+    },
+    {
+      "id": "send-email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "proposalguard@college.test",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "ccEmail": "={{ $json.cc }}"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "pgsmtp0000000001",
+          "name": "SMTP Mailpit"
+        }
+      }
+    },
+    {
+      "id": "wait-for-delivery",
+      "name": "Wait for delivery",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "webhookId": "pg-wait-hook"
+    },
+    {
+      "id": "search-test-inbox",
+      "name": "Search test inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mailpit:8025/api/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ 'subject:' + $('Build email').first().json.token }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "verify-receipt",
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// Receipt verification: ask the TEST INBOX (Mailpit API) whether the message really arrived, for the right recipient.\nconst b = $('Build email').first().json;\nconst res = $input.first().json;\nconst msgs = res.messages || [];\nconst hit = msgs.find(m => (m.To || []).some(x => (x.Address || '').toLowerCase() === b.to.toLowerCase()) && (m.Subject || '').includes(b.token));\nreturn [{ json: { submission_id: b.submission_id, verified: !!hit, message_id: hit ? hit.ID : null,\n  detail: hit ? `Found in inbox: \"${hit.Subject}\" -> ${b.to}` : `NOT FOUND: token ${b.token} for ${b.to} (inbox total=${res.total})` } }];\n"
+      }
+    },
+    {
+      "id": "report-receipt-to-app",
+      "name": "Report receipt to app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000/records/' + $json.submission_id + '/receipt' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.PG_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ verified: $json.verified, message_id: $json.message_id, detail: $json.detail }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "fail-loudly-if-missing",
+      "name": "Fail loudly if missing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst v = $('Verify receipt').first().json;\nif (!v.verified) throw new Error('Email receipt NOT verified: ' + v.detail);\nreturn $input.all();\n"
+      }
+    }
+  ],
+  "connections": {
+    "Approved Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Wait for delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for delivery": {
+      "main": [
+        [
+          {
+            "node": "Search test inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search test inbox": {
+      "main": [
+        [
+          {
+            "node": "Verify receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify receipt": {
+      "main": [
+        [
+          {
+            "node": "Report receipt to app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report receipt to app": {
+      "main": [
+        [
+          {
+            "node": "Fail loudly if missing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

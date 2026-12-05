@@ -1,0 +1,18 @@
+{
+  "title": "Offline Crop-Disease Detector with TinyML for Smallholder Farmers",
+  "student_name": "Ananya Rao", "student_email": "ananya@student.test",
+  "mentor_name": "Dr. Mehta", "mentor_email": "mentor@college.test",
+  "abstract": "Smallholder farmers in Karnataka often lose 20-30% of a tomato crop because leaf diseases are identified late. We build a phone-based classifier that works offline and flags early blight and leaf curl, targeting at least 90% accuracy on field images, against a baseline of manual inspection by an extension officer.",
+  "objectives": "1. Collect and label 3,000 leaf images with a local agricultural college. 2. Train and quantise a MobileNetV3 classifier. 3. Field-test with 15 farmers and measure accuracy and time-to-diagnosis versus manual inspection.",
+  "methodology": "Images come from the PlantVillage dataset (CC BY licence) plus our own field photos, anonymised of any people. We fine-tune MobileNetV3 in PyTorch, compare with a colour-histogram SVM baseline, and report accuracy, F1 and latency on a mid-range Android phone. Milestones: week 4 dataset ready, week 8 first model, week 10 field test, week 12 report and demo. Code lives in a public Git repository with a reproducible training script.",
+  "tech_stack": "Python, PyTorch, TensorFlow Lite, Android Studio, Git",
+  "duration_weeks": 12, "team_size": 3, "gpu_hours": 60, "human_subjects": false,
+  "budget_total": 38000,
+  "budget_items": [
+    {"item": "Two mid-range Android test phones", "category": "hardware", "cost": 14000},
+    {"item": "Cloud GPU top-up", "category": "cloud", "cost": 9000},
+    {"item": "Field-trip travel", "category": "travel", "cost": 8000},
+    {"item": "Printing and posters", "category": "materials", "cost": 3500},
+    {"item": "Contingency", "category": "contingency", "cost": 3500}
+  ]
+}

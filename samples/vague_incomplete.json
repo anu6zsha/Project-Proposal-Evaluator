@@ -1,0 +1,12 @@
+{
+  "title": "Smart Campus App",
+  "student_name": "Kiran Das", "student_email": "kiran@student.test",
+  "mentor_name": "Dr. Mehta", "mentor_email": "mentor@college.test",
+  "abstract": "An app to improve campus life using AI and make things more efficient for everyone.",
+  "objectives": "Make a good app.",
+  "methodology": "",
+  "tech_stack": "AI, blockchain, cloud",
+  "duration_weeks": 10, "team_size": 2, "gpu_hours": 20, "human_subjects": true,
+  "budget_total": 20000,
+  "budget_items": []
+}

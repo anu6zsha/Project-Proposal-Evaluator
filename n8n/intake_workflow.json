@@ -1,0 +1,286 @@
+{
+  "name": "PG 1 - Intake: collect, evaluate, record, notify mentor",
+  "nodes": [
+    {
+      "id": "submission-form",
+      "name": "Submission Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "pg-intake",
+        "formTitle": "Project Proposal Submission",
+        "formDescription": "Submit your proposal. It is evaluated against the rubric, resource limits and guidelines; your mentor approves the result before you are emailed.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Project title",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Student name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Student email",
+              "requiredField": true,
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "Mentor name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Mentor email",
+              "requiredField": true,
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "Abstract",
+              "requiredField": true,
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Objectives",
+              "requiredField": true,
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Methodology",
+              "requiredField": true,
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Tech stack",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Duration (weeks)",
+              "requiredField": true,
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "Team size",
+              "requiredField": true,
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "GPU hours needed",
+              "requiredField": true,
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "Involves human subjects?",
+              "requiredField": true,
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "No"
+                  },
+                  {
+                    "option": "Yes"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Total budget (INR)",
+              "requiredField": true,
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "Budget items (one per line: item | category | cost)",
+              "requiredField": true,
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "pg-intake-form"
+    },
+    {
+      "id": "normalize-form",
+      "name": "Normalize form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst f = $input.first().json;\nreturn [{ json: {\n  title: f['Project title'], student_name: f['Student name'], student_email: f['Student email'],\n  mentor_name: f['Mentor name'], mentor_email: f['Mentor email'],\n  abstract: f['Abstract'], objectives: f['Objectives'], methodology: f['Methodology'], tech_stack: f['Tech stack'],\n  duration_weeks: f['Duration (weeks)'], team_size: f['Team size'], gpu_hours: f['GPU hours needed'],\n  human_subjects: f['Involves human subjects?'], budget_total: f['Total budget (INR)'],\n  budget_items: f['Budget items (one per line: item | category | cost)']\n}}];\n"
+      }
+    },
+    {
+      "id": "api-trigger",
+      "name": "API Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pg-submit",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "pg-submit-hook"
+    },
+    {
+      "id": "unwrap-body",
+      "name": "Unwrap body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: $input.first().json.body }];"
+      }
+    },
+    {
+      "id": "evaluate-with-proposalguard",
+      "name": "Evaluate with ProposalGuard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/submissions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.PG_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "record-result",
+      "name": "Record result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        100
+      ],
+      "parameters": {
+        "jsCode": "\n// \"Record result\": append one JSON line per evaluated submission (n8n-side system of record).\nconst fs = require('fs');\nconst r = $input.first().json;\nconst line = JSON.stringify({ at: new Date().toISOString(), id: r.submission_id, title: r.title, student: r.student_email,\n                              verdict: r.verdict, escalated: r.escalated, status: r.status }) + '\\n';\nfs.appendFileSync('/files/results_log.jsonl', line);\nreturn [{ json: r }];\n"
+      }
+    },
+    {
+      "id": "notify-mentor",
+      "name": "Notify mentor",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1060,
+        100
+      ],
+      "parameters": {
+        "fromEmail": "proposalguard@college.test",
+        "toEmail": "={{ $json.mentor_email }}",
+        "subject": "=Approval needed: {{ $json.title }} [{{ $json.submission_id }}]",
+        "emailFormat": "text",
+        "text": "=A proposal evaluation is waiting for your approval.\n\nSubmission: {{ $json.submission_id }}\nSystem recommendation: {{ $json.verdict }}\nEscalated (needs your judgement): {{ $json.escalated }}\n\nOpen the Mentor Console: http://localhost:8501\n",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "pgsmtp0000000001",
+          "name": "SMTP Mailpit"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Submission Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize form": {
+      "main": [
+        [
+          {
+            "node": "Evaluate with ProposalGuard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate with ProposalGuard": {
+      "main": [
+        [
+          {
+            "node": "Record result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record result": {
+      "main": [
+        [
+          {
+            "node": "Notify mentor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Trigger": {
+      "main": [
+        [
+          {
+            "node": "Unwrap body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unwrap body": {
+      "main": [
+        [
+          {
+            "node": "Evaluate with ProposalGuard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}
